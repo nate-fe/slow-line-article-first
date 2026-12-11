@@ -272,10 +272,10 @@
     r.chips = chips; r.tail = tail;
   }
 
-  // 읽던 문단: 화면 맨 위에 걸친 첫 본문 요소
+  // 읽던 문단: 화면에 보이는 첫 본문 문단 (제목은 이미 읽었다고 본다)
   function anchor() {
     const top = vp.getBoundingClientRect().top;
-    for (const e of vp.querySelectorAll(".rd")) if (e.getBoundingClientRect().bottom > top + 1) return e;
+    for (const e of vp.querySelectorAll("p.rd")) if (e.getBoundingClientRect().bottom > top + 1) return e;
     return null;
   }
   function mutate(r, fn) {
