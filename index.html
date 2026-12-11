@@ -70,6 +70,10 @@
     조심스러운 독자에게는 화면 아래 한 줄 <b>한눈 띠</b>로 "지금 화면은 움직이지 않는다"와 남은 것만 보여 줍니다.</p>
 
   <section class="controls" aria-label="데모 설정">
+    <label>측정 <select id="how">
+      <option value="sim">모의 회선 모형 (계산)</option>
+      <option value="real">실제 내려받기 (이 기기의 지금 회선)</option>
+    </select></label>
     <label>회선 <select id="speed"></select></label>
     <span role="radiogroup" aria-label="화면 방식">
       <label><input type="radio" name="mode" value="legacy"> 지금 방식</label>
@@ -105,11 +109,20 @@
 
       <div class="panel">
         <h2>자동 비교 측정</h2>
-        <p class="small" id="auto-note">「자동 비교 측정」을 누르면 두 방식을 느린 회선 두 가지에서 차례로 불러와 표를 채웁니다. 독자는 본문이 뜨자마자 맨 위부터 읽는다고 둡니다.</p>
+        <p class="small" id="auto-note">「자동 비교 측정」을 누르면 두 방식을 번갈아 <b>5번씩</b> 불러와 중앙값(최소–최대)을 채웁니다.
+          모의 모형에서는 느린 3G·2G 두 회선을, 실제 내려받기에서는 지금 회선 하나를 잽니다. 독자는 본문이 뜨자마자 맨 위부터 읽는다고 둡니다.</p>
         <table>
           <thead><tr><th>회선</th><th>방식</th><th>본문 첫 표시</th><th>밀림</th><th>밀린 거리</th><th>CLS</th></tr></thead>
           <tbody id="auto-body"><tr><td colspan="6" class="small" style="text-align:left">아직 측정하지 않았습니다.</td></tr></tbody>
         </table>
+        <p class="small">표 칸: 중앙값 (최소–최대), n=5. 두 방식을 번갈아 재서 회선이 잠깐 느려진 영향이 한쪽에만 몰리지 않게 했습니다.</p>
+        <button id="copy" disabled>측정 결과 JSON 복사</button>
+      </div>
+
+      <div class="panel">
+        <h2>이 측정의 환경</h2>
+        <div class="kv" id="env"></div>
+        <p class="small">결과 JSON 에 이 환경이 함께 들어갑니다. 다른 기기에서 잰 값과 나란히 비교할 수 있습니다.</p>
       </div>
     </div>
   </div>
@@ -137,10 +150,31 @@
         이 값이 없는 브라우저(iOS Safari 등)는 첫 응답이 1.5초 안에 끝나지 않았을 때 켜는 방식으로 대신합니다.</li>
     </ul>
 
-    <h2>이 데모의 숫자는 무엇인가</h2>
+    <h2>이 데모의 숫자는 무엇인가 — 두 가지 측정</h2>
     <ul>
-      <li>시간은 <b>모의 회선 모형</b>으로 계산합니다: 자원마다 (왕복 시간 + 크기 ÷ 대역폭), 한 줄로 차례대로. 자원 크기는 일반적인 모바일 기사 화면을 가정한 값이고, 네이트 실제 자원을 잰 것은 아닙니다.</li>
-      <li>밀림 횟수·거리는 이 화면에서 실제로 읽던 문단의 위치가 몇 px 움직였는지 매번 재고, CLS 는 브라우저의 Layout Instability API 가 잰 값입니다 (Chromium 계열에서만).</li>
+      <li><b>모의 회선 모형 (계산):</b> 자원마다 (왕복 시간 + 크기 ÷ 대역폭)을 한 줄로 차례대로 더합니다. 계산이라 몇 번을 돌려도 같은 값이 나옵니다.
+        자원 크기는 일반적인 모바일 기사 화면을 가정한 값이고, 네이트 실제 자원을 잰 것은 <b>아닙니다.</b></li>
+      <li><b>실제 내려받기:</b> 같은 크기의 파일(<code>r/14k.bin</code> ~ <code>r/180k.bin</code>, 무작위 바이트)을 이 페이지 서버(GitHub Pages)에서 <b>실제로</b> 차례대로 받습니다.
+        캐시를 끄고(<code>cache: "no-store"</code> + 매번 다른 주소) 도착 시각을 <code>performance.now()</code> 로 잽니다. 회선 속도는 이 기기의 지금 회선이고, 결과는 회선 상태에 따라 흔들립니다. 그래서 5번 재서 중앙값과 범위를 함께 씁니다.</li>
+      <li>밀림 횟수·거리는 두 방식 모두 <b>실제 DOM 측정</b>입니다: 읽던 문단(화면에 보이는 첫 본문 문단)의 위치가 자원 하나가 들어올 때마다 몇 px 움직였는지 잽니다.
+        CLS 는 브라우저의 Layout Instability API 가 잰 값입니다 (Chromium 계열에서만).</li>
+      <li>실제 내려받기에서도 받은 바이트를 그림으로 그리지는 않습니다. 사진 디코딩·광고 스크립트 실행 시간은 들어가지 않으므로, 저사양 기기 영향은 아래 재현 절차의 CPU 감속으로 따로 봅니다.</li>
+    </ul>
+
+    <h2>재현 절차 (누구나 같은 조건으로)</h2>
+    <ol>
+      <li>Chrome 또는 Edge 에서 이 페이지를 엽니다. 개발자 도구 → 기기 모드에서 폭 360px 을 고릅니다.</li>
+      <li>개발자 도구 → 네트워크 탭에서 회선 제한을 <b>Slow 3G</b> 로 바꿉니다. 저사양 기기는 성능 탭 → CPU <b>4x slowdown</b> 을 함께 켭니다.</li>
+      <li>위 설정에서 「측정」을 <b>실제 내려받기</b>로 바꾸고 「자동 비교 측정」을 누릅니다. 두 방식이 5번씩 번갈아 돕니다 (Slow 3G 에서는 몇 분 걸립니다).</li>
+      <li>「측정 결과 JSON 복사」로 환경과 회차별 값을 그대로 가져갑니다. 표의 중앙값만 보지 말고 회차별 값도 봅니다.</li>
+    </ol>
+    <p class="small">제작 쪽에서 직접 잰 값(기기·회선·회차별 값 포함)은 저장소의 <code>MEASUREMENTS.md</code> 에 있습니다.</p>
+
+    <h2>흔한 방법과 무엇이 다른가</h2>
+    <ul>
+      <li><b>흔한 방법 1 · 지연 로딩:</b> 사진·광고를 늦게 받는 것까지는 같습니다. 하지만 늦게 받은 것을 <b>원래 자리(읽는 줄 위)에 그대로 끼워 넣으면</b> 느린 회선일수록 독자가 이미 읽고 있을 때 들어와 줄이 밀립니다. 지연 로딩은 이 문제를 키웁니다.</li>
+      <li><b>흔한 방법 2 · 자리 미리 확보 (CLS 대책의 기본):</b> 밀림은 막지만, 크기가 정해지지 않은 광고 자리까지 비워 두면 본문이 그만큼 아래로 내려가고 첫 화면에 본문이 덜 보입니다. 이번에는 사람이 <b>"본문을 가장 빨리"</b>를 골랐으므로 이 방법을 쓰지 않았습니다.</li>
+      <li><b>이번 방법:</b> 자리를 비워 두지도, 끼워 넣지도 않습니다. 사진은 38px 칩으로만 두어 <b>독자가 누를 때만</b> 펼치고, 광고는 글 끝으로 보냅니다. 그래도 화면이 움직였을 때는 <b>0.6초 탭 보류</b>로 오탭 자체를 막습니다. 밀림을 줄이는 것과 오탭을 막는 것을 따로 다룹니다.</li>
     </ul>
 
     <h2>실서비스에서 재는 법과 실패 기준</h2>
@@ -210,7 +244,7 @@
     return ev;
   }
 
-  const sec = (ms) => (ms / 1000).toFixed(1) + "초";
+  const sec = (ms) => ms < 1000 ? Math.round(ms) + "ms" : (ms / 1000).toFixed(1) + "초";
 
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
@@ -345,17 +379,61 @@
     }
   }
 
-  function start({ mode, speed, fail, playMs }) {
+  // 실제 내려받기: 같은 크기의 파일을 이 페이지 서버에서 캐시 없이 받는다.
+  async function fetchBytes(file) {
+    try {
+      const res = await fetch("r/" + file + "?n=" + Date.now().toString(36) + Math.random().toString(36).slice(2), { cache: "no-store" });
+      if (!res.ok) return false;
+      await res.arrayBuffer();
+      return true;
+    } catch { return false; }
+  }
+
+  function showLoadError(r) {
+    vp.innerHTML = "";
+    const b = el("div", "blank");
+    const again = el("button", null, "다시 불러오기"); again.type = "button";
+    again.addEventListener("click", () => start(current()));
+    b.append(el("div", null, "⚠"), el("div", null, "본문을 받지 못했어요. 회선을 확인한 뒤 다시 불러와 주세요."), again);
+    vp.append(b);
+  }
+
+  async function runReal(r, my) {
+    const ticker = () => {
+      if (my !== token || r.finished) return;
+      clockEl.textContent = sec(performance.now() - r.t0); renderGlance(r); updateMetrics(r);
+      requestAnimationFrame(ticker);
+    };
+    requestAnimationFrame(ticker);
+    for (const [id, kb] of PLAN[r.mode]) {
+      if (my !== token) return null;
+      if (id === "PAINT") { apply(r, { t: performance.now() - r.t0, kind: "paint" }); continue; }
+      const ok = await fetchBytes(r.fail && id === "img1" ? "missing.bin" : kb + "k.bin");
+      if (my !== token) return null;
+      if (!ok && !r.painted) { r.finished = true; r.error = true; showLoadError(r); updateMetrics(r); return null; }
+      apply(r, { t: performance.now() - r.t0, kind: ok ? "arrive" : "fail", id, kb });
+    }
+    r.doneAt = performance.now() - r.t0;
+    clockEl.textContent = sec(r.doneAt);
+    await new Promise((res) => setTimeout(res, 400));
+    if (my !== token) return null;
+    r.finished = true; updateMetrics(r); renderGlance(r);
+    return r;
+  }
+
+  function start({ mode, speed, fail, playMs, how = "sim" }) {
     const my = ++token;
     vp.innerHTML = ""; vp.classList.remove("webfont"); glance.hidden = true; hideToast();
     const blank = el("div", "blank"); blank.append(el("div", null, "⏳"), el("div", null, "빈 화면 · 받는 중…"));
     vp.append(blank);
-    const ev = schedule(mode, speed, fail);
-    const total = ev[ev.length - 1].t;
-    const factor = Math.max(1, total / playMs);
-    const r = { mode, speed, ev, total, factor, painted: false, paintAt: 0, doneAt: total, got: {}, failed: {}, shifts: 0, dist: 0, cls: 0,
+    const real = how === "real";
+    const ev = real ? [] : schedule(mode, speed, fail);
+    const total = real ? 0 : ev[ev.length - 1].t;
+    const factor = real ? 1 : Math.max(1, total / playMs);
+    const r = { mode, speed, how, fail, ev, total, factor, painted: false, paintAt: 0, doneAt: total, got: {}, failed: {}, shifts: 0, dist: 0, cls: 0,
       lastShiftAt: -1e9, mistap: 0, blocked: 0, finished: false, hintShown: false, t0: performance.now() };
     run = r; updateMetrics(r);
+    if (real) return runReal(r, my);
     return new Promise((resolve) => {
       const tick = () => {
         if (my !== token) return resolve(null);
@@ -374,8 +452,40 @@
   }
 
   function current() {
-    return { mode: document.querySelector("input[name=mode]:checked").value, speed: $("speed").value, fail: $("fail").checked, playMs: 9000 };
+    return { mode: document.querySelector("input[name=mode]:checked").value, speed: $("speed").value, fail: $("fail").checked, playMs: 9000, how: $("how").value };
   }
+
+  // 측정 환경. 브라우저가 알려 주지 않는 값은 "알 수 없음" 으로 둔다.
+  function envInfo() {
+    const c = navigator.connection || {};
+    const ua = navigator.userAgent;
+    const browser = (ua.match(/(Edg|Chrome|Firefox|Version)\/(\d+)/) || [])[0] || "알 수 없음";
+    return {
+      measuredAt: new Date().toISOString(),
+      browser: browser.replace("Version", "Safari"),
+      mobile: /Mobi|Android/.test(ua),
+      viewport: innerWidth + "×" + innerHeight,
+      dpr: devicePixelRatio,
+      cpuCores: navigator.hardwareConcurrency ?? null,
+      memoryGB: navigator.deviceMemory ?? null,
+      effectiveType: c.effectiveType ?? null,
+      downlinkMbps: c.downlink ?? null,
+      rttMs: c.rtt ?? null,
+      saveData: c.saveData ?? null,
+      clsSupported,
+    };
+  }
+  function renderEnv() {
+    const e = envInfo(), box = $("env"); box.innerHTML = "";
+    const rows = [["브라우저", e.browser + (e.mobile ? " · 모바일" : "")], ["화면", e.viewport + " · DPR " + e.dpr],
+      ["CPU 코어 · 메모리", (e.cpuCores ?? "?") + "코어 · " + (e.memoryGB ? e.memoryGB + "GB" : "알 수 없음")],
+      ["브라우저가 본 회선", e.effectiveType ? e.effectiveType + " · " + e.downlinkMbps + "Mbps · 왕복 " + e.rttMs + "ms" : "알 수 없음 (이 브라우저는 알려 주지 않음)"]];
+    for (const [k, v] of rows) box.append(el("span", null, k), el("span", null, String(v)));
+  }
+  renderEnv(); addEventListener("resize", renderEnv);
+  function syncHow() { $("speed").disabled = $("how").value === "real"; }
+  $("how").addEventListener("change", () => { syncHow(); start(current()); });
+  syncHow();
 
   let toastTimer = 0;
   function toast(msg, info) {
@@ -391,6 +501,13 @@
       const id = chip.dataset.pic;
       if (r.failed[id]) { // 다시 받기
         r.failed[id] = false; chip.className = "chip"; chip.textContent = "📷 다시 받는 중…";
+        if (r.how === "real") {
+          fetchBytes("140k.bin").then((ok) => {
+            if (run !== r) return;
+            apply(r, { kind: ok ? "arrive" : "fail", id }); renderGlance(r);
+          });
+          return;
+        }
         const s = SPEEDS[r.speed]; const wait = (s.rtt + 140 * 8 / s.kbps * 1000) / r.factor;
         setTimeout(() => { if (run !== r) return; apply(r, { kind: "arrive", id }); renderGlance(r); }, wait);
         return;
@@ -415,26 +532,56 @@
   $("speed").addEventListener("change", () => start(current()));
   $("fail").addEventListener("change", () => start(current()));
 
+  const REPEAT = 5;
+  const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const span = (xs, f) => f(median(xs)) + " (" + f(Math.min(...xs)) + "–" + f(Math.max(...xs)) + ")";
+  let lastReport = null;
+
   $("auto").addEventListener("click", async () => {
-    const btn = $("auto"); btn.disabled = true; $("reload").disabled = true;
+    const btn = $("auto"); btn.disabled = true; $("reload").disabled = true; $("copy").disabled = true;
     const body = $("auto-body"); body.innerHTML = "";
-    const results = [];
-    for (const speed of ["slow3g", "edge"]) {
+    const how = $("how").value;
+    const speeds = how === "real" ? ["here"] : ["slow3g", "edge"];
+    const runs = [];
+    const stop = (msg) => { $("auto-note").textContent = msg; btn.disabled = false; $("reload").disabled = false; };
+    for (const speed of speeds) {
+      const bucket = { legacy: [], better: [] };
+      for (let i = 0; i < REPEAT; i++) {
+        // 두 방식을 번갈아, 회차마다 순서도 바꾼다.
+        for (const mode of i % 2 ? ["better", "legacy"] : ["legacy", "better"]) {
+          $("auto-note").textContent = "측정 중 " + (i + 1) + "/" + REPEAT + "회: " +
+            (how === "real" ? "실제 내려받기 (지금 회선)" : SPEEDS[speed].label) + " · " + (mode === "legacy" ? "지금 방식" : "본문 먼저 + 한눈 띠");
+          const r = await start({ mode, speed: how === "real" ? "slow3g" : speed, fail: false, playMs: 1200, how });
+          if (!r) return stop("측정이 중단됐습니다 (다른 설정을 눌렀거나 파일을 받지 못함). 다시 눌러 주세요.");
+          const row = { how, speed: how === "real" ? "지금 회선" : speed, mode, round: i + 1, paintMs: Math.round(r.paintAt), doneMs: Math.round(r.doneAt),
+            shifts: r.shifts, distPx: Math.round(r.dist), cls: +r.cls.toFixed(3) };
+          bucket[mode].push(row); runs.push(row);
+        }
+      }
       for (const mode of ["legacy", "better"]) {
-        $("auto-note").textContent = "측정 중: " + SPEEDS[speed].label + " · " + (mode === "legacy" ? "지금 방식" : "본문 먼저 + 한눈 띠");
-        const r = await start({ mode, speed, fail: false, playMs: 3000 });
-        if (!r) { btn.disabled = false; $("reload").disabled = false; return; }
-        results.push(r);
+        const xs = bucket[mode], better = mode === "better";
         const tr = el("tr");
-        const better = mode === "better";
-        [SPEEDS[speed].label.split(" (")[0], better ? "본문 먼저" : "지금 방식", sec(r.paintAt), r.shifts + "회", Math.round(r.dist) + "px", clsSupported ? r.cls.toFixed(3) : "–"]
-          .forEach((v, i) => { const td = el("td", better && i >= 2 ? "good" : null, v); tr.append(td); });
+        [how === "real" ? "지금 회선 (실제)" : SPEEDS[speed].label.split(" (")[0], better ? "본문 먼저" : "지금 방식",
+          span(xs.map((x) => x.paintMs), sec),
+          span(xs.map((x) => x.shifts), (v) => v + "회"),
+          span(xs.map((x) => x.distPx), (v) => Math.round(v) + "px"),
+          clsSupported ? span(xs.map((x) => x.cls), (v) => v.toFixed(3)) : "–"]
+          .forEach((v, i) => tr.append(el("td", better && i >= 2 ? "good" : null, v)));
         body.append(tr);
       }
     }
-    window.__arenaResults = results.map((r) => ({ speed: r.speed, mode: r.mode, paintMs: Math.round(r.paintAt), doneMs: Math.round(r.doneAt), shifts: r.shifts, distPx: Math.round(r.dist), cls: +r.cls.toFixed(3) }));
-    $("auto-note").textContent = "측정 끝. 독자는 본문이 뜨자마자 맨 위부터 읽는다고 두었습니다 (스크롤 위치 0 에서는 브라우저의 스크롤 고정이 작동하지 않습니다).";
-    btn.disabled = false; $("reload").disabled = false;
+    lastReport = { env: envInfo(), repeat: REPEAT, runs };
+    window.__arenaResults = lastReport;
+    $("copy").disabled = false;
+    stop("측정 끝 (n=" + REPEAT + "). 독자는 본문이 뜨자마자 맨 위부터 읽는다고 두었습니다 (스크롤 위치 0 에서는 브라우저의 스크롤 고정이 작동하지 않습니다)." +
+      (how === "sim" ? " 모의 모형의 시간은 계산이라 회차마다 같습니다." : ""));
+  });
+
+  $("copy").addEventListener("click", async () => {
+    if (!lastReport) return;
+    const text = JSON.stringify(lastReport, null, 2);
+    try { await navigator.clipboard.writeText(text); toast("측정 결과를 복사했어요.", true); }
+    catch { toast("복사하지 못했어요. 콘솔에서 window.__arenaResults 를 보세요.", true); }
   });
 
   start(current());
